@@ -1,0 +1,105 @@
+# DermaAI
+
+Skin disease screening web app. A photo goes in; the likely condition, confidence and alternatives come out. It is a student project (Samsung Innovation Campus, AI course, Chapter 9), for education only, never a diagnosis.
+
+v1 (December 2025) is live from `main`. **v2 is a rebuild in progress on branch `ch9-upgrade`**: new dataset, new disease list, honest evaluation, and Chapter 9 features. v2 should be presented as a rebuild of v1, with a before/after comparison.
+
+## Status (update this section at the end of every work session)
+
+Last updated: 2026-12-12
+
+- [x] Datasets chosen, 13 classes settled, DermNet downloaded and checked
+- [ ] SkinDisNet and PAD-UFES-20: being downloaded by hand in a browser (see Data)
+- [ ] Inspect those two, map their labels to the 13 classes
+- [ ] Build one manifest: duplicates removed, train/val/test split by patient
+- [ ] Train and evaluate the classifier
+- [ ] AutoEncoder photo guard
+- [ ] Grad-CAM heatmaps
+- [ ] Backend, frontend, notebook, README
+- [ ] GAN for a rare class (stretch goal)
+
+## Layout
+
+- `backend/app.py`: FastAPI app, `GET /` and `POST /predict`. Loads `../ml/model.h5`, so run it from inside `backend/`. Still v1: 12 classes.
+- `backend/utils.py`: image preprocessing. RGB, 224x224, float 0-255. EfficientNet rescales internally, so do not divide by 255.
+- `backend/requirements.txt`: pinned for Render. `uvloop` does not install on Windows.
+- `backend/render.yaml`: empty. Render is configured in its dashboard.
+- `frontend/`: plain HTML, Tailwind from CDN, vanilla JS. The API URL is hard-coded in `script.js`.
+- `ml/classes.py`: the 13 v2 classes in model output order, and the DermNet filename mapping.
+- `ml/download_data.py`: gets DermNet; verifies and unpacks the Mendeley zips.
+- `ml/model.h5`: v1 model, tracked in git even though `*.h5` is ignored. Keep it: it is the "before" model.
+- `ml/train_model.py`, `merge_data.py`, `organise_data.py`: v1 scripts, kept for reference. Do not use them for v2.
+
+Live: frontend https://derma-ai-ten.vercel.app, backend https://dermaai-0h90.onrender.com
+
+## Setup on a new laptop
+
+```
+git clone https://github.com/Nikhil210206/DermaAI
+cd DermaAI
+git switch ch9-upgrade
+pip install tensorflow scikit-learn pandas pillow matplotlib kagglehub fastapi uvicorn python-multipart jupyter
+```
+
+Run the app locally: `cd backend`, then `uvicorn app:app --reload`. `script.js` calls the live Render URL, so point it at `http://127.0.0.1:8000/predict` while testing and change it back afterwards.
+
+## Data (git-ignored, never commit images)
+
+`ml/data/` is not in git. On a new laptop, copy the folder over or rebuild it:
+
+1. `python ml/download_data.py dermnet`
+2. In a browser, click "Download All" on the SkinDisNet and PAD-UFES-20 pages. Put both zips, unopened, in `ml/data/archives/`. Mendeley has a human check; do not script around it.
+3. `python ml/download_data.py mendeley`
+4. `python ml/classes.py` should report 6,337 unique DermNet photos.
+
+| Dataset | Content | Licence |
+|---|---|---|
+| [SkinDisNet](https://data.mendeley.com/datasets/yj3md44hxg/2) | 1,710 smartphone photos, 416 patients, Bangladesh: eczema, scabies, ringworm, dermatitis. Also ships augmented copies: do not use them | CC BY-NC 4.0 |
+| [PAD-UFES-20](https://data.mendeley.com/datasets/zr7vgbcyr2/1) | 2,298 smartphone photos, 1,373 patients, Brazil: moles, keratoses, skin cancers (cancers biopsy-proven) | CC BY 4.0 |
+| [DermNet](https://www.kaggle.com/datasets/shubhamgoel27/dermnet) | 19,559 clinical photos, 23 mixed folders, no patient IDs | CC BY-NC-ND 4.0 |
+
+### Classes
+
+Acne, Eczema, Psoriasis, Ringworm, Nail Fungus, Scabies, Warts, Hives, Herpes (cold sore / shingles), Mole, Benign Keratosis, Actinic Keratosis, Possible Skin Cancer.
+
+- "Possible Skin Cancer" merges melanoma, basal cell and squamous cell carcinoma. For screening, "see a doctor" matters more than the exact type.
+- Dropped: Dermatofibroma and Vascular Lesions (rare), Impetigo and Vitiligo (only 70 and 51 distinct photos in DermNet).
+
+### Pitfalls already found
+
+- **DermNet's own split leaks.** 541 images are in both `train` and `test`, and 476 appear under more than one label. Ignore its split, remove duplicates, make our own.
+- **DermNet watermark.** Photos carry "©Dermnet.com" across the middle. The model can learn the watermark (the source) instead of the disease. Counter it with augmentation applied to all sources, for example random text overlays. Do not strip watermarks from the images.
+- **Single-source classes.** Acne, Psoriasis, Nail Fungus, Warts, Hives and Herpes exist only in DermNet, so performance on ordinary phone photos is untested. Google's SCIN could be an outside test set for some. Ask the user before downloading it.
+- **v1 data is gone.** The original training images are not available, and v1 trained on most of them, so v1 cannot be fairly tested on its own data.
+
+## Evaluation rules
+
+- Split by patient where IDs exist. Group near-duplicates in DermNet. Fix and save the seed. Choose models and thresholds on validation only; use the test set once at the end.
+- Report top-1 and top-3 accuracy, per-class precision/recall/F1, a confusion matrix, skin cancer recall, and every metric **per dataset** as well as overall.
+- Report results honestly, including weak classes and GAN results that do not help.
+
+First trial, a rough guide only (DermNet, v1 features + logistic regression, 5-fold): top-1 63%, top-3 89%. Skin cancer recall was 57%, so tune the final threshold to miss fewer cancers. Eczema, Psoriasis and Ringworm are confused most. The v1 features may have seen some of these photos.
+
+## Chapter 9 features
+
+| Unit | Feature |
+|---|---|
+| CNN | Fine-tuned EfficientNetB1, with Grad-CAM from layer `top_activation` (7x7x1280); kernels and feature maps in the notebook |
+| AutoEncoder | Photo guard: 1280-512-64-512-1280 on pooled features, MSE loss, threshold at the 99th percentile of validation error. Reject non-skin, blurry or dark photos with "retake". Report AUROC and false-reject rate |
+| GAN (stretch) | DCGAN for a rare class, with before/after recall. Training split only |
+
+- Top-1 below about 0.4 returns "uncertain".
+- `ml/DermaAI_Chapter9.ipynb` will walk through every unit with outputs. It is what gets presented.
+
+## Backend constraints
+
+- **Memory:** Render free tier has 512 MB. On Windows, a plain v1 prediction used about 630 MB and Grad-CAM through the full model about 800 MB. Compute Grad-CAM gradients through the layers after `top_activation` only, which adds almost nothing. Measure on Linux before deploying.
+- **API:** keep the v1 fields `disease`, `confidence`, `alternatives`, `disclaimer` and add `status`, `heatmap`, `guard_score`. Frontend and backend deploy separately, so renaming fields can break the live site.
+- **Versions:** Render pins TensorFlow 2.20 and Keras 3.13; the first dev laptop has 2.22 and 3.15. Check that a newly saved model loads with the pinned versions.
+- Class names in the backend must match `ml/classes.py` in the same order.
+
+## Working with the user
+
+- Explain in simple, plain language.
+- The user commits and pushes; give the commands instead of running them. Work on `ch9-upgrade`, not `main`, which is the live site.
+- Ask before downloading anything new.
