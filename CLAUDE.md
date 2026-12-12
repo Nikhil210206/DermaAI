@@ -2,7 +2,7 @@
 
 Skin disease screening web app. A photo goes in; the likely condition, confidence and alternatives come out. It is a student project (Samsung Innovation Campus, AI course, Chapter 9), for education only, never a diagnosis.
 
-v1 (December 2025) is live from `main`. **v2 is a rebuild in progress on branch `ch9-upgrade`**: new dataset, new disease list, honest evaluation, and Chapter 9 features. v2 should be presented as a rebuild of v1, with a before/after comparison.
+v1 (December 2025) is the live site. **v2 is a rebuild in progress, worked on directly in `main`** (no feature branches): new dataset, new disease list, honest evaluation, and Chapter 9 features. v2 should be presented as a rebuild of v1, with a before/after comparison.
 
 ## Status (update this section at the end of every work session)
 
@@ -37,7 +37,6 @@ Live: frontend https://derma-ai-ten.vercel.app, backend https://dermaai-0h90.onr
 ```
 git clone https://github.com/Nikhil210206/DermaAI
 cd DermaAI
-git switch ch9-upgrade
 pip install tensorflow scikit-learn pandas pillow matplotlib kagglehub fastapi uvicorn python-multipart jupyter
 ```
 
@@ -101,5 +100,5 @@ First trial, a rough guide only (DermNet, v1 features + logistic regression, 5-f
 ## Working with the user
 
 - Explain in simple, plain language.
-- The user commits and pushes; give the commands instead of running them. Work on `ch9-upgrade`, not `main`, which is the live site.
+- The user commits and pushes; give the commands instead of running them. Work on `main`; the user does not want branches. Render and Vercel may deploy automatically on every push, so only hand over backend or frontend changes for pushing once they work together locally.
 - Ask before downloading anything new.
