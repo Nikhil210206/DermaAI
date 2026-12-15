@@ -4,7 +4,7 @@
     "too_dark": 50.6096076965332,
     "too_bright": 197.8860321044922,
     "blurry": 33.276729583740234,
-    "low_confidence": 0.4,
+    "low_confidence": 0.55,
     "image_size": 264
   },
   "val_skin_photos": {

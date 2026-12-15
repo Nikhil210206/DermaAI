@@ -17,17 +17,18 @@ Last updated: 2026-12-15
 - [x] AutoEncoder photo guard (`ml/photo_guard.py`), tested on 500 Imagenette non-skin photos (results below)
 - [x] Grad-CAM heatmaps (`ml/gradcam.py`, results below)
 - [x] Backend v2 (`backend/`), tested locally (results below). Not yet deployed: measure memory on Render first
-- [ ] Frontend, notebook, README
+- [x] Frontend v2 (`frontend/`), redesigned in the user's design system "Nikhil's Style 2" (Clean mood), tested locally with the v2 backend. Backend and frontend not yet pushed. The user chose (2026-12-15) to keep running v2 locally on localhost:5500 for now; do not push for deployment unless they ask
+- [ ] Notebook, README
 - [ ] GAN for a rare class (stretch goal)
 
 ## Layout
 
-- `backend/app.py`: FastAPI app (v2), `GET /` and `POST /predict`. Run it from inside `backend/`.
+- `backend/app.py`: FastAPI app (v2). One server on port 5500 for everything: the page from `frontend/` at `/`, `POST /predict`, and `GET /api` (model loaded, class list). Start it with `python backend/app.py` from the repo root. If `frontend/` is missing, `GET /` returns the API status instead.
 - `backend/predictor.py`: classifier, photo guard and heatmap for one photo. Only the convolution part runs in TensorFlow; the class layer, AutoEncoder and CAM heatmap are NumPy. Photo prep must match training: EXIF-upright, RGB, squashed to 264x264 bilinear, then resized to 240.
 - `backend/model/`: model files the server loads, in git (about 33 MB). Rebuild them with `python ml/export_backend.py` after any retraining; it also checks the backend gives the same answers as the ML scripts.
 - `backend/requirements.txt`: pinned for Render. `uvloop` does not install on Windows.
 - `backend/render.yaml`: empty. Render is configured in its dashboard.
-- `frontend/`: plain HTML, Tailwind from CDN, vanilla JS. The API URL is hard-coded in `script.js`.
+- `frontend/`: plain HTML, CSS and JavaScript, no framework. From CDNs: the Host Grotesk font, GSAP 3.13 (with CustomEase and SplitText) and Lenis 1.3.30 for motion; the page still works if they fail to load. `script.js` picks the backend itself: the same server when the page comes from localhost or 127.0.0.1, `http://127.0.0.1:5500` when opened as a file, Render otherwise. It also reads answers from the old v1 server, in case Vercel deploys before Render. Condition descriptions and advice are in `CONDITIONS` in `script.js`.
 - `ml/classes.py`: the 13 v2 classes in model output order, and the DermNet filename mapping.
 - `ml/download_data.py`: gets DermNet; verifies and unpacks the Mendeley zips.
 - `ml/build_dataset.py`: cleans and splits the data. Writes `ml/splits.csv` (in git) and an image cache (not in git).
@@ -49,7 +50,7 @@ cd DermaAI
 pip install tensorflow scikit-learn pandas pillow matplotlib kagglehub fastapi uvicorn python-multipart jupyter
 ```
 
-Run the app locally: `cd backend`, then `uvicorn app:app --reload`. `script.js` calls the live Render URL, so point it at `http://127.0.0.1:8000/predict` while testing and change it back afterwards.
+Run the app locally: from the repo root, `python backend/app.py`, wait for "DermaAI v2 model loaded", then open http://localhost:5500. One server does both the page and the AI.
 
 ## Data (git-ignored, never commit images)
 
@@ -118,7 +119,7 @@ First trial, a rough guide only (DermNet, v1 features + logistic regression, 5-f
 | AutoEncoder | Photo guard: 1280-512-64-512-1280 on pooled features, MSE loss, threshold at the 99th percentile of validation error. Reject non-skin, blurry or dark photos with "retake". Report AUROC and false-reject rate |
 | GAN (stretch) | DCGAN for a rare class, with before/after recall. Training split only |
 
-- Top-1 below about 0.4 returns "uncertain".
+- Top-1 below 0.55 returns "uncertain" (was 0.4 until 2026-12-15, see "Uncertain level raised" below).
 
 ### Grad-CAM results (val, 2026-12-15)
 
@@ -146,7 +147,20 @@ Checks run in order: brightness and sharpness, then the AutoEncoder (threshold a
 
 - The AutoEncoder alone misses most dark and blurry photos, because brightness and blur augmentation taught the classifier's features to ignore lighting and focus. That is why the simple quality checks come first; the AutoEncoder is what catches non-skin photos.
 - Only 5 of the 500 Imagenette photos got a diagnosis. They are not skin at all, so this is the clearest guard result for the demo.
-- Of the "uncertain" val photos, 63% were indeed misclassified. Accuracy on photos passed as ok: 69.8% (66.0% on all).
+- Of the "uncertain" val photos, 63% were indeed misclassified. Accuracy on photos passed as ok: 69.8% (66.0% on all). These and the Uncertain column above are at the old 0.4 level.
+
+### Uncertain level raised to 0.55 (2026-12-15)
+
+The user tested two ringworm photos: the model said Eczema 51% and Possible Skin Cancer 53%, with Ringworm second both times. Averaging 5 flipped/rotated views did not change the answer. Val Ringworm recall is 64%; 21 of 135 go to Eczema, 2 to skin cancer. On the 1,334 val photos not sent back:
+
+| "Uncertain" when top-1 is below | Share uncertain | Accuracy of answers given | Top-3 hit among uncertain |
+|---|---|---|---|
+| 0.40 (old) | 10.2% | 69.8% | 76.5% |
+| 0.50 | 21.7% | 73.2% | 79.2% |
+| **0.55 (chosen by the user)** | 28.5% | 75.4% | 81.3% |
+| 0.60 | 34.6% | 77.3% | 83.5% |
+
+A gap rule (top-1 minus top-2 below 0.20 or 0.25) did no better. Chosen on val, so slightly optimistic. Changed in `ml/photo_guard.py` (`LOW_CONFIDENCE`), `ml/results/guard.json` and `backend/model/config.json` by hand, without retraining. The frontend's v1 fallback uses 0.55 too. The real fix for Ringworm is more ringworm training photos.
 - The blurred, dark and over-exposed tests are made from val photos and are extreme. Mildly dark or soft photos will not all be caught.
 - `ml/DermaAI_Chapter9.ipynb` will walk through every unit with outputs. It is what gets presented.
 
@@ -165,6 +179,16 @@ Checks run in order: brightness and sharpness, then the AutoEncoder (threshold a
 - **API:** keeps the v1 fields `disease`, `confidence`, `alternatives`, `disclaimer` and adds `status` (ok / uncertain / retake), `reason`, `message`, `top3`, `cancer_warning`, `heatmap` (data URL, null on retake) and `guard_score` (above 1 = not skin). On retake, `disease` is "Please retake the photo" and `confidence` 0, so the old frontend still shows something sensible. Frontend and backend deploy separately, so renaming fields can break the live site.
 - **Versions:** Render pins TensorFlow 2.20 and Keras 3.13; the first dev laptop has 2.22 and 3.15. Check that a newly saved model loads with the pinned versions.
 - Class names in the backend must match `ml/classes.py` in the same order.
+
+## Frontend v2 (2026-12-15)
+
+- Design: the user's design system "Nikhil's Style 2", Clean mood (claude.ai artifact `84a40db5-9645-42e0-aa0c-1afc47017ae3`). Dark ground, one ember product frame with the tool inside as a window, white pill buttons, list rows with hairline rules instead of card grids, two-tone headlines, no uppercase labels, no shadows. Colours of warnings always come with words.
+- The page is only the header, the hero (headline + the tool) and the list of 13 conditions. The user removed "How it works", the accuracy section, the v1 → v2 table and the footer with dataset credits: put those in the README and the notebook instead.
+- States of the tool: idle, preview, loading, result (ok or uncertain), retake, error. All were tested in the browser against the local backend, on desktop and at phone size (375 px), plus the backend switched off.
+- Result screen: cancer warning, big confidence number, plain-language description and "what to do" per condition, other possibilities, "Your photo / Where it looked" heatmap toggle with a legend. Uncertain shows the three closest matches instead of one answer.
+- Photos are shrunk to 1,280 px in the browser before upload.
+- `index.html` links `styles.css?v=…` and `script.js?v=…`. Raise that number whenever either file changes, or browsers (and returning visitors on Vercel) keep the old file and the page looks broken.
+- `.claude/launch.json` (one "app" entry: `python backend/app.py` on 5500) is for local previews only; it does not need to be committed.
 
 ## Working with the user
 

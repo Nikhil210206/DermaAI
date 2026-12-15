@@ -1,189 +1,213 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DermaAI - Intelligent Skin Analysis</title>
-    <!-- Tailwind CSS -->
-    <link rel="icon"
-        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚕️</text></svg>">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Icons -->
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <!-- Custom Styles -->
-    <link rel="stylesheet" href="styles.css">
-    <style>
-        /* Smooth hiding transitions */
-        .hidden-space {
-            display: none;
-        }
-
-        .transition-opacity {
-            transition: opacity 0.5s ease-in-out;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DermaAI · Skin photo check</title>
+  <meta name="description" content="DermaAI compares a skin photo with 13 common conditions, shows where it looked, and says when it is not sure. A student project for learning, not a diagnosis.">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23161617'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23f5f5f5' stroke-width='2.6'/><circle cx='16' cy='16' r='2.6' fill='%23ff6a2b'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=2.4">
+  <script>
+    // Hide entrance elements only when motion will run; script.js reveals them (or removes this class).
+    if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      document.documentElement.classList.add("motion");
+      // If the scripts never run (blocked CDN, error), show everything anyway.
+      setTimeout(function () { if (!window.__motion) document.documentElement.classList.remove("motion"); }, 3000);
+    }
+  </script>
 </head>
+<body>
+  <a class="skip" href="#tool">Skip to the photo check</a>
 
-<body class="antialiased text-slate-800 min-h-screen flex flex-col items-center relative">
-
-    <!-- Ambient Background -->
-    <div class="bg-mesh-light"></div>
-
-    <!-- Header -->
-    <nav class="w-full glass z-50 sticky top-0 px-6 py-4 mb-8">
-        <div class="max-w-4xl mx-auto flex justify-between items-center">
-            <div class="flex items-center gap-3">
-                <div
-                    class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
-                    <i class="fa-solid fa-dna text-xl"></i>
-                </div>
-                <h1
-                    class="text-2xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600">
-                    Derma<span class="text-blue-600">AI</span>
-                </h1>
-            </div>
-            <div
-                class="text-xs font-semibold text-slate-400 bg-slate-100/50 px-3 py-1 rounded-full border border-white">
-            </div>
-        </div>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="DermaAI, back to top">
+      <span class="app-tile" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="7"/><circle cx="16" cy="16" r="2.6"/></svg></span>
+      DermaAI
+    </a>
+    <nav class="nav-pill" aria-label="Sections">
+      <span class="nav-ind" aria-hidden="true"></span>
+      <a href="#top" class="on">Check a photo</a>
+      <a href="#conditions">Conditions</a>
     </nav>
+    <span class="header-meta">v2</span>
+  </header>
 
-    <!-- Main Content -->
-    <main class="w-full max-w-lg px-4 flex-grow flex flex-col items-center">
+  <main id="top">
+    <!-- ============ HERO: text column + the product ============ -->
+    <section class="hero">
+      <div class="hero-text">
+        <span class="app-tile app-tile-lg" data-enter aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="7"/><circle cx="16" cy="16" r="2.6"/></svg></span>
+        <h1 class="headline" data-split><span class="tone-ink">Check your skin</span> <span class="tone-dim">from one photo.</span></h1>
+        <p class="lead" data-enter><span class="tone-ink">Upload a photo.</span> <span class="tone-dim">See the likely condition and what to do next.</span></p>
+      </div>
 
-        <!-- Hero Section -->
-        <div class="text-center mb-8 animate-fade-in">
-            <h2 class="text-4xl font-extrabold mb-3 text-slate-800">Skin Analysis</h2>
-            <p class="text-slate-500 text-lg">Advanced AI-powered skin screening</p>
-        </div>
+      <div class="frame" data-enter>
+        <span class="glow glow-a" aria-hidden="true"></span>
+        <span class="glow glow-b" aria-hidden="true"></span>
 
-        <!-- Input Card -->
-        <div class="w-full glass-panel rounded-3xl p-6 mb-8 animate-fade-in" style="animation-delay: 0.1s;">
+        <div id="tool" class="tool window" data-state="idle" tabindex="-1">
+          <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><b>DermaAI</b><span id="bar-label">photo check</span></div>
 
-            <!-- Controls -->
-            <div class="grid grid-cols-2 gap-4 mb-6">
-                <!-- Camera Button -->
-                <button id="camera-btn"
-                    class="group relative overflow-hidden rounded-2xl bg-white border border-slate-200 p-6 flex flex-col items-center gap-3 transition-all hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/10 active:scale-95">
-                    <div class="absolute inset-0 bg-blue-50 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div
-                        class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center group-hover:bg-blue-100 transition-colors z-10">
-                        <i class="fa-solid fa-camera text-slate-700 text-xl group-hover:text-blue-600"></i>
-                    </div>
-                    <span class="font-bold text-slate-700 z-10">Camera</span>
+          <div class="window-body">
+            <!-- idle -->
+            <div class="pane pane-idle">
+              <div id="dropzone" class="dropzone">
+                <span class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+                <p class="drop-title">Upload a photo of the skin</p>
+                <p class="drop-sub">Click anywhere here, or drag a photo in.</p>
+                <div class="drop-actions">
+                  <label class="btn btn-primary">
+                    Choose photo
+                    <input id="file-input" class="visually-hidden" type="file" accept="image/*">
+                  </label>
+                  <label class="btn btn-secondary camera-only">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>
+                    Take a photo
+                    <input id="camera-input" class="visually-hidden" type="file" accept="image/*" capture="environment">
+                  </label>
+                </div>
+              </div>
+              <ul class="tips" aria-label="For a good result">
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>Daylight, no flash</li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>Sharp and close</li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Spot in the middle</li>
+              </ul>
+            </div>
+
+            <!-- preview + loading -->
+            <div class="pane pane-preview">
+              <div class="preview-frame">
+                <img id="preview-img" alt="The photo you chose">
+                <div class="scan" aria-hidden="true"></div>
+              </div>
+              <div class="preview-actions">
+                <button id="analyse-btn" class="btn btn-primary btn-wide" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.3-4.3"/><circle cx="11" cy="11" r="7"/></svg>
+                  Check this photo
                 </button>
-
-                <!-- Upload Button (Label) -->
-                <label for="file-input"
-                    class="group relative overflow-hidden rounded-2xl bg-white border border-slate-200 p-6 flex flex-col items-center gap-3 transition-all hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/10 active:scale-95 cursor-pointer">
-                    <div class="absolute inset-0 bg-blue-50 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div
-                        class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center group-hover:bg-blue-100 transition-colors z-10">
-                        <i class="fa-solid fa-cloud-arrow-up text-slate-700 text-xl group-hover:text-blue-600"></i>
-                    </div>
-                    <span class="font-bold text-slate-700 z-10">Upload</span>
-                </label>
-                <input type="file" id="file-input" class="hidden" accept="image/*">
+                <button id="change-btn" class="btn btn-secondary btn-wide" type="button">Choose a different photo</button>
+              </div>
+              <div class="progress" aria-hidden="true">
+                <ol id="steps" class="steps">
+                  <li>Checking light and focus</li>
+                  <li>Checking it looks like skin</li>
+                  <li>Comparing with 13 conditions</li>
+                  <li>Drawing the heatmap</li>
+                </ol>
+                <p id="wake-note" class="signal-note" hidden><span class="dot" aria-hidden="true"></span><span>The free server is waking up. The first check can take up to a minute.</span></p>
+              </div>
             </div>
 
-            <!-- Active Camera View -->
-            <div id="camera-section"
-                class="hidden relative rounded-2xl overflow-hidden bg-black aspect-[3/4] shadow-inner mb-6">
-                <video id="video-feed" autoplay playsinline class="w-full h-full object-cover"></video>
-                <div class="absolute inset-x-0 bottom-6 flex justify-center items-center gap-6">
-                    <button id="close-camera"
-                        class="w-10 h-10 rounded-full bg-black/50 text-white backdrop-blur-md flex items-center justify-center hover:bg-black/70 transition">
-                        <i class="fa-solid fa-times"></i>
-                    </button>
-                    <button id="capture-btn"
-                        class="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center active:scale-90 transition">
-                        <div class="w-12 h-12 bg-white rounded-full"></div>
-                    </button>
+            <!-- result: ok / uncertain -->
+            <div class="pane pane-result">
+              <div id="cancer-warning" class="alert alert-danger" role="alert" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
+                <div>
+                  <p class="alert-title">Please show this spot to a doctor.</p>
+                  <p>The AI found features that can look like skin cancer. Many of these turn out to be harmless, but only a doctor can tell. Skin cancer is very treatable when found early.</p>
                 </div>
-                <canvas id="canvas" class="hidden"></canvas>
-            </div>
+              </div>
 
-            <!-- Image Preview -->
-            <div id="preview-section"
-                class="hidden relative rounded-2xl overflow-hidden bg-slate-50 border border-slate-200 mb-6">
-                <img id="image-display" class="w-full h-64 object-contain p-2" alt="Preview">
-                <button id="clear-preview"
-                    class="absolute top-2 right-2 w-8 h-8 bg-white/80 rounded-full text-slate-600 shadow-sm hover:text-red-500 hover:bg-white transition flex items-center justify-center backdrop-blur-sm">
-                    <i class="fa-solid fa-times"></i>
+              <div class="result-grid">
+                <figure class="result-figure">
+                  <div class="segmented" role="group" aria-label="Choose image">
+                    <span class="seg-ind" aria-hidden="true"></span>
+                    <button type="button" data-view="photo" aria-pressed="true">Your photo</button>
+                    <button type="button" data-view="heatmap" aria-pressed="false">Where it looked</button>
+                  </div>
+                  <div class="figure-frame"><img id="result-img" alt="The photo you checked"></div>
+                  <figcaption id="heat-legend" class="heat-legend" hidden>
+                    <span class="legend-bar" aria-hidden="true"></span>
+                    <span class="legend-ends"><span>Less</span><span>More influence</span></span>
+                    <span class="legend-note">Red areas shaped the answer most. If the red is not on the skin problem, trust the answer less.</span>
+                  </figcaption>
+                </figure>
+
+                <div class="result-body">
+                  <p id="result-eyebrow" class="label">Most likely</p>
+                  <h2 id="result-name" class="result-name"></h2>
+                  <div id="confidence" class="confidence">
+                    <p class="number" id="confidence-value"></p>
+                    <p class="label"><span id="confidence-label"></span> confidence</p>
+                    <div class="meter" aria-hidden="true"><span id="confidence-fill"></span></div>
+                  </div>
+                  <p id="uncertain-note" class="signal-note" hidden><span class="dot" aria-hidden="true"></span><span>Not sure about this photo. These are its three closest matches. A closer, sharper photo in daylight may help; if you are worried, ask a doctor.</span></p>
+
+                  <div id="about" class="about">
+                    <p id="about-text" class="about-text"></p>
+                    <p class="advice"><span class="label">What to do</span><span id="advice-text"></span></p>
+                  </div>
+
+                  <p id="others-title" class="label others-title">Other possibilities</p>
+                  <ol id="others" class="rows"></ol>
+                </div>
+              </div>
+              <div class="result-footer">
+                <p class="fine">Educational tool, not a diagnosis. Your photo is checked and discarded, never stored.</p>
+                <button class="btn btn-primary restart" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  Check another photo
                 </button>
+              </div>
             </div>
 
-            <!-- CTA -->
-            <button id="analyze-btn"
-                class="hidden w-full btn-primary text-white font-bold py-4 rounded-xl shadow-lg flex items-center justify-center gap-2 group">
-                <span>Analyze Skin</span>
-                <i class="fa-solid fa-wand-magic-sparkles group-hover:rotate-12 transition-transform"></i>
-            </button>
-
-            <!-- Loading State -->
-            <div id="loading" class="hidden flex flex-col items-center py-8">
-                <div class="loader ease-linear rounded-full border-4 border-t-4 border-slate-200 h-12 w-12 mb-4"></div>
-                <p class="text-slate-500 font-medium animate-pulse">Analyzing tissue patterns...</p>
+            <!-- retake -->
+            <div class="pane pane-retake">
+              <div class="retake-head">
+                <img id="retake-img" alt="The photo you chose">
+                <div>
+                  <p class="signal-note signal-inline"><span class="dot" aria-hidden="true"></span><span>Photo not usable</span></p>
+                  <h2 id="retake-title" class="retake-title"></h2>
+                  <p id="retake-msg" class="retake-msg"></p>
+                </div>
+              </div>
+              <ul class="rows rows-plain">
+                <li>Use daylight or a bright room, without flash</li>
+                <li>Hold the phone steady and tap the screen to focus</li>
+                <li>Fill most of the photo with the affected skin</li>
+              </ul>
+              <p class="fine">The photo check looks for dark, bright or blurry photos and for photos that do not look like skin. It sometimes turns away a good photo too, about 1 in 20.</p>
+              <button class="btn btn-primary restart" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>
+                Try another photo
+              </button>
             </div>
 
+            <!-- error -->
+            <div class="pane pane-error">
+              <p class="signal-note signal-inline danger"><span class="dot" aria-hidden="true"></span><span>Error</span></p>
+              <h2 id="error-title" class="retake-title">Something went wrong</h2>
+              <p id="error-msg" class="retake-msg"></p>
+              <div class="error-actions">
+                <button id="retry-btn" class="btn btn-primary" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  Try again
+                </button>
+                <button class="btn btn-secondary restart" type="button">Choose a different photo</button>
+              </div>
+            </div>
+
+            <p id="live" class="visually-hidden" aria-live="polite"></p>
+          </div>
         </div>
+      </div>
+    </section>
 
-        <!-- Result Card -->
-        <div id="result-card"
-            class="hidden w-full glass-panel rounded-3xl p-1 shadow-2xl animate-fade-in border-t-4 border-blue-600">
-            <div class="bg-gradient-to-b from-blue-50/50 to-transparent p-6 rounded-[20px]">
+    <!-- ============ CONDITIONS ============ -->
+    <section id="conditions" class="conditions">
+      <h2 class="section-head" data-enter><span class="tone-ink">13 conditions.</span> <span class="tone-dim">Anything else, like vitiligo or a drug rash, is outside what it learned, and it may still name one of these.</span></h2>
+      <ul id="condition-grid" class="condition-list" data-enter data-stagger></ul>
+    </section>
+  </main>
 
-                <div class="flex flex-col items-center text-center">
-                    <div class="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center mb-4 text-blue-600">
-                        <i class="fa-solid fa-notes-medical text-3xl"></i>
-                    </div>
-                    <span class="text-xs font-bold tracking-widest text-slate-400 uppercase mb-1">Top Prediction</span>
-                    <h2 id="result-title" class="text-3xl font-extrabold text-slate-800 mb-2">Diagnosis</h2>
-
-                    <div class="w-full bg-slate-100 rounded-full h-4 mb-2 overflow-hidden relative">
-                        <div id="confidence-bar"
-                            class="absolute left-0 top-0 h-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-1000 ease-out"
-                            style="width: 0%"></div>
-                    </div>
-                    <p class="text-sm font-medium text-slate-500 mb-6">Confidence: <span id="confidence-text"
-                            class="text-slate-900">0%</span></p>
-                </div>
-
-                <div id="alternatives-container" class="hidden bg-white/50 rounded-xl p-4 mb-4 border border-slate-100">
-                    <p class="text-xs font-bold text-slate-400 uppercase mb-3">Alternative Possibilities</p>
-                    <ul id="alternatives-list" class="space-y-3">
-                        <!-- Filled by JS -->
-                    </ul>
-                </div>
-
-                <div class="bg-amber-50 border border-amber-100 rounded-xl p-4 flex gap-3 items-start">
-                    <i class="fa-solid fa-shield-halved text-amber-500 mt-0.5 text-lg"></i>
-                    <p class="text-xs text-amber-800 leading-relaxed font-medium">
-                        This is an AI-generated analysis, <strong>not a medical diagnosis</strong>.
-                        Results may vary in accuracy. Please consult a certified dermatologist for professional medical
-                        advice.
-                    </p>
-                </div>
-
-            </div>
-        </div>
-
-    </main>
-
-    <!-- Footer -->
-    <footer class="w-full text-center py-6 mt-8">
-        <p class="text-slate-400 text-sm font-medium">
-            Developed by <span
-                class="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-cyan-500 font-bold">Nikhil
-                B</span>
-        </p>
-        <p class="text-slate-300 text-xs mt-1">&copy; 2025 DermaAI. All rights reserved.</p>
-    </footer>
-
-    <!-- Scripts -->
-    <script src="script.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/CustomEase.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" defer></script>
+  <script src="script.js?v=2.4" defer></script>
 </body>
-
 </html>

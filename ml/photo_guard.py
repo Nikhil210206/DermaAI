@@ -10,7 +10,7 @@ retake it instead of giving a diagnosis.
 A photo goes through three checks, in order:
   1. quality   too dark, too bright or blurry -> "retake" with the reason
   2. guard     AutoEncoder rebuild error too high (does not look like skin) -> "retake"
-  3. confident top probability below 0.4 -> "uncertain": show the top 3, not one answer
+  3. confident top probability below 0.55 -> "uncertain": show the top 3, not one answer
 Why step 1: the classifier was trained with brightness and blur augmentation, so its features
 deliberately ignore lighting and focus. The AutoEncoder sees those features, so on its own it
 misses most dark and blurry photos. It is what catches photos that are not skin at all.
@@ -35,7 +35,7 @@ from train_classifier import MODELS, SIZE, SEED, load_split
 FEATURES = MODELS / "features.npz"
 EPOCHS = 50
 PERCENTILE = 97          # AutoEncoder: about 3 in 100 good skin photos are rejected
-LOW_CONFIDENCE = 0.4
+LOW_CONFIDENCE = 0.55    # raised from 0.4 on 2026-12-15 (chosen on val): fewer confident wrong answers
 QUALITY_PERCENTILES = {"too_dark": 0.5, "too_bright": 99.5, "blurry": 1}
 
 
