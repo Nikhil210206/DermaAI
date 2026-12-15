@@ -6,13 +6,14 @@ v1 (December 2025) is the live site. **v2 is a rebuild in progress, worked on di
 
 ## Status (update this section at the end of every work session)
 
-Last updated: 2026-12-12
+Last updated: 2026-12-15
 
 - [x] Datasets chosen, 13 classes settled, DermNet downloaded and checked
-- [ ] SkinDisNet and PAD-UFES-20: being downloaded by hand in a browser (see Data)
-- [ ] Inspect those two, map their labels to the 13 classes
-- [ ] Build one manifest: duplicates removed, train/val/test split by patient
-- [ ] Train and evaluate the classifier
+- [x] SkinDisNet and PAD-UFES-20 downloaded, inspected, mapped to the 13 classes
+- [x] One clean dataset (`ml/splits.csv`): duplicates removed, no patient group in two splits
+- [x] Classifier v2 baseline trained on the fixed split (results below)
+- [ ] Try to improve the classifier (overfits: 93% train vs 66% val)
+- [ ] Final test-set evaluation (run once, at the end)
 - [ ] AutoEncoder photo guard
 - [ ] Grad-CAM heatmaps
 - [ ] Backend, frontend, notebook, README
@@ -27,6 +28,9 @@ Last updated: 2026-12-12
 - `frontend/`: plain HTML, Tailwind from CDN, vanilla JS. The API URL is hard-coded in `script.js`.
 - `ml/classes.py`: the 13 v2 classes in model output order, and the DermNet filename mapping.
 - `ml/download_data.py`: gets DermNet; verifies and unpacks the Mendeley zips.
+- `ml/build_dataset.py`: cleans and splits the data. Writes `ml/splits.csv` (in git) and an image cache (not in git).
+- `ml/train_classifier.py`: trains EfficientNetB1. About 1 hour on a 16-core CPU. Saves `ml/models/classifier.keras` (not in git).
+- `ml/evaluate.py val|test`: metrics to `ml/results/`. `val` sets the confidence temperature and cancer threshold; run `test` only once at the end.
 - `ml/model.h5`: v1 model, tracked in git even though `*.h5` is ignored. Keep it: it is the "before" model.
 - `ml/train_model.py`, `merge_data.py`, `organise_data.py`: v1 scripts, kept for reference. Do not use them for v2.
 
@@ -49,7 +53,8 @@ Run the app locally: `cd backend`, then `uvicorn app:app --reload`. `script.js` 
 1. `python ml/download_data.py dermnet`
 2. In a browser, click "Download All" on the SkinDisNet and PAD-UFES-20 pages. Put both zips, unopened, in `ml/data/archives/`. Mendeley has a human check; do not script around it.
 3. `python ml/download_data.py mendeley`
-4. `python ml/classes.py` should report 6,337 unique DermNet photos.
+4. `python ml/build_dataset.py` rebuilds the image cache. `git diff ml/splits.csv` should then show no changes.
+5. Copy `ml/models/` too, or retrain.
 
 | Dataset | Content | Licence |
 |---|---|---|
@@ -59,7 +64,7 @@ Run the app locally: `cd backend`, then `uvicorn app:app --reload`. `script.js` 
 
 ### Classes
 
-Acne, Eczema, Psoriasis, Ringworm, Nail Fungus, Scabies, Warts, Hives, Herpes (cold sore / shingles), Mole, Benign Keratosis, Actinic Keratosis, Possible Skin Cancer.
+Acne, Eczema / Dermatitis, Psoriasis, Ringworm, Nail Fungus, Scabies, Warts, Hives, Herpes (cold sore / shingles), Mole, Benign Keratosis, Actinic Keratosis, Possible Skin Cancer.
 
 - "Possible Skin Cancer" merges melanoma, basal cell and squamous cell carcinoma. For screening, "see a doctor" matters more than the exact type.
 - Dropped: Dermatofibroma and Vascular Lesions (rare), Impetigo and Vitiligo (only 70 and 51 distinct photos in DermNet).
@@ -67,6 +72,8 @@ Acne, Eczema, Psoriasis, Ringworm, Nail Fungus, Scabies, Warts, Hives, Herpes (c
 ### Pitfalls already found
 
 - **DermNet's own split leaks.** 541 images are in both `train` and `test`, and 476 appear under more than one label. Ignore its split, remove duplicates, make our own.
+- **Same patient in two splits (fixed).** DermNet has no patient IDs. The first split only grouped near-identical photos, so the same patients were in train and val: 79.3% val top-1, but 92.5% for DermNet photos with a near-twin in train and roughly 52-73% for those without. `build_dataset.py` now clusters similar photos and drops remaining look-alikes. Do not quote the 79.3% as a result.
+- **Other giveaway looks.** SkinDisNet has white cut-out backgrounds; PAD-UFES-20 has pen circles around some lesions; DermNet often has black backgrounds. Training augmentation mixes these across datasets, and `evaluate.py` checks whether a watermark or background changes the answer.
 - **DermNet watermark.** Photos carry "©Dermnet.com" across the middle. The model can learn the watermark (the source) instead of the disease. Counter it with augmentation applied to all sources, for example random text overlays. Do not strip watermarks from the images.
 - **Single-source classes.** Acne, Psoriasis, Nail Fungus, Warts, Hives and Herpes exist only in DermNet, so performance on ordinary phone photos is untested. Google's SCIN could be an outside test set for some. Ask the user before downloading it.
 - **v1 data is gone.** The original training images are not available, and v1 trained on most of them, so v1 cannot be fairly tested on its own data.
@@ -76,6 +83,23 @@ Acne, Eczema, Psoriasis, Ringworm, Nail Fungus, Scabies, Warts, Hives, Herpes (c
 - Split by patient where IDs exist. Group near-duplicates in DermNet. Fix and save the seed. Choose models and thresholds on validation only; use the test set once at the end.
 - Report top-1 and top-3 accuracy, per-class precision/recall/F1, a confusion matrix, skin cancer recall, and every metric **per dataset** as well as overall.
 - Report results honestly, including weak classes and GAN results that do not help.
+
+### v2 baseline, validation (2026-12-15)
+
+EfficientNetB1, 240 px, 17 epochs, best epoch by val macro-F1. 1,401 val photos.
+
+| | Top-1 | Top-3 |
+|---|---|---|
+| All | 66.0% (95% CI 61-71) | 90.3% |
+| DermNet | 59.5% | 85.9% |
+| PAD-UFES-20 | 78.4% | 97.6% |
+| SkinDisNet | 73.4% | 97.1% |
+| All, averaged over 5 flipped/rotated/cropped views | 67.5% | 91.5% |
+
+- Skin cancer: 71% recall as top prediction. With the cancer warning threshold (set on val for 90% recall): 90% recall, 16% false alarms.
+- Weakest: Warts 26% recall (confused with Herpes and Acne), Herpes 49%, Acne precision 33%, SkinDisNet Ringworm 41%.
+- Shortcut checks: adding a watermark changes 6% of answers, filling white backgrounds 4%, with accuracy almost unchanged. Guessing only from the dataset would give 32%.
+- These are val numbers, which also picked the epoch and threshold, so they are slightly optimistic. The test set has not been used.
 
 First trial, a rough guide only (DermNet, v1 features + logistic regression, 5-fold): top-1 63%, top-3 89%. Skin cancer recall was 57%, so tune the final threshold to miss fewer cancers. Eczema, Psoriasis and Ringworm are confused most. The v1 features may have seen some of these photos.
 
@@ -101,4 +125,5 @@ First trial, a rough guide only (DermNet, v1 features + logistic regression, 5-f
 
 - Explain in simple, plain language.
 - The user commits and pushes; give the commands instead of running them. Work on `main`; the user does not want branches. Render and Vercel may deploy automatically on every push, so only hand over backend or frontend changes for pushing once they work together locally.
+- Never add AI attribution to this repo: no `Co-Authored-By` lines or "Generated with" text in commits, pull requests, code, the notebook or the README.
 - Ask before downloading anything new.

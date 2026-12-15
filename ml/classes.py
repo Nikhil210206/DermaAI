@@ -1,4 +1,4 @@
-"""The 13 DermaAI v2 classes, and how DermNet filenames map to them.
+"""The 13 DermaAI v2 classes, and how each dataset's labels map to them.
 
 Run `python ml/classes.py` to count the DermNet photos in each class.
 """
@@ -8,7 +8,7 @@ from pathlib import Path
 # Order matters: this is the model's output order. Never reorder after training.
 CLASSES = [
     "Acne",
-    "Eczema",
+    "Eczema / Dermatitis",
     "Psoriasis",
     "Ringworm",
     "Nail Fungus",
@@ -22,6 +22,24 @@ CLASSES = [
     "Possible Skin Cancer",
 ]
 
+# Seborrheic dermatitis is left out: only 79 photos, and it is not in the DermNet rules.
+SKINDISNET_LABELS = {
+    "Atopic Dermatitis": "Eczema / Dermatitis",
+    "Contact Dermatitis": "Eczema / Dermatitis",
+    "Eczema": "Eczema / Dermatitis",
+    "Scabies": "Scabies",
+    "Tinea Corporis": "Ringworm",
+}
+
+PAD_LABELS = {
+    "NEV": "Mole",
+    "SEK": "Benign Keratosis",
+    "ACK": "Actinic Keratosis",
+    "BCC": "Possible Skin Cancer",
+    "SCC": "Possible Skin Cancer",
+    "MEL": "Possible Skin Cancer",
+}
+
 DERMNET_DIR = (Path(__file__).resolve().parent
                / "data/kagglehub/datasets/shubhamgoel27/dermnet/versions/1")
 
@@ -29,7 +47,7 @@ DERMNET_DIR = (Path(__file__).resolve().parent
 # (class, filename pattern, folder pattern). Photos matching no rule are not used.
 DERMNET_RULES = [
     ("Acne", r"^acne-(?!keloidalis)", r"."),
-    ("Eczema", r"^eczema(?!-herpeticum)|^dyshidrosis|^pompholyx|^\d+atopic|^\d*eczema",
+    ("Eczema / Dermatitis", r"^eczema(?!-herpeticum)|^dyshidrosis|^pompholyx|^\d+atopic|^\d*eczema",
      r"Eczema Photos|Atopic"),
     ("Psoriasis", r"^psoriasis", r"Psoriasis pictures"),
     # versicolor is a different disease; laboratory = microscope; incognito = steroid-altered
