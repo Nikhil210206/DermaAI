@@ -13,6 +13,7 @@ venv/
 # Ignore the dataset (it's too big for GitHub)
 ml/data/
 ml/processed_data/
+ml/models/
 ml/model.h5
 backend/model.h5
 

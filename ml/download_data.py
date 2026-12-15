@@ -6,16 +6,21 @@
        python ml/download_data.py mendeley     # verify checksums and unpack
 2. DermNet is downloaded from Kaggle:
        python ml/download_data.py dermnet
+3. Imagenette (everyday non-skin photos, only for testing the photo guard):
+       python ml/download_data.py imagenette
 
 Sources and licences (non-commercial use, credit required):
   SkinDisNet   https://data.mendeley.com/datasets/yj3md44hxg/2        CC BY-NC 4.0
   PAD-UFES-20  https://data.mendeley.com/datasets/zr7vgbcyr2/1        CC BY 4.0
   DermNet      https://www.kaggle.com/datasets/shubhamgoel27/dermnet  CC BY-NC-ND 4.0
+  Imagenette   https://github.com/fastai/imagenette (subset of ImageNet; non-commercial research)
 """
 import hashlib
 import os
 import shutil
 import sys
+import tarfile
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -87,6 +92,23 @@ def mendeley():
         raise SystemExit("Still missing: " + ", ".join(missing) + f"\n{__doc__}")
 
 
+IMAGENETTE_URL = "https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz"
+IMAGENETTE_SHA256 = "64d0c4859f35a461889e0147755a999a48b49bf38a7e0f9bd27003f10db02fe5"
+
+
+def imagenette():
+    archive = ARCHIVES / "imagenette" / "imagenette2-160.tgz"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    if not archive.exists():
+        urllib.request.urlretrieve(IMAGENETTE_URL, archive)
+    if sha256(archive) != IMAGENETTE_SHA256:
+        archive.unlink()
+        raise SystemExit("Imagenette checksum mismatch; deleted it. Run the command again.")
+    with tarfile.open(archive) as t:
+        t.extractall(DATA / "imagenette", filter="data")
+    print("Imagenette: checksum OK, ready", flush=True)
+
+
 def dermnet():
     os.environ.setdefault("KAGGLEHUB_CACHE", str(DATA / "kagglehub"))
     import kagglehub
@@ -94,7 +116,7 @@ def dermnet():
 
 
 if __name__ == "__main__":
-    steps = {"mendeley": mendeley, "dermnet": dermnet}
+    steps = {"mendeley": mendeley, "dermnet": dermnet, "imagenette": imagenette}
     if len(sys.argv) != 2 or sys.argv[1] not in steps:
         raise SystemExit(__doc__)
     steps[sys.argv[1]]()

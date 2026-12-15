@@ -1,0 +1,111 @@
+{
+  "config": {
+    "guard_threshold": 1.0348196029663086,
+    "too_dark": 50.6096076965332,
+    "too_bright": 197.8860321044922,
+    "blurry": 33.276729583740234,
+    "low_confidence": 0.4,
+    "image_size": 264
+  },
+  "val_skin_photos": {
+    "photos": 1401,
+    "retake": 0.04782298358315489,
+    "uncertain": 0.09707351891506068,
+    "autoencoder_alone": 0.029978586723768737,
+    "reasons": {
+      "low confidence": 136,
+      "does not look like a skin photo": 39,
+      "too dark": 7,
+      "too bright": 7,
+      "blurry": 14
+    },
+    "accuracy_when_ok": 0.6978297161936561,
+    "accuracy_all": 0.6602426837972877
+  },
+  "tests": {
+    "blurred skin photos": {
+      "photos": 300,
+      "retake": 1.0,
+      "uncertain": 0.0,
+      "autoencoder_alone": 0.5433333333333333,
+      "reasons": {
+        "blurry": 298,
+        "too bright": 1,
+        "too dark": 1
+      },
+      "autoencoder_auroc": 0.9545705448489175
+    },
+    "very dark skin photos": {
+      "photos": 300,
+      "retake": 1.0,
+      "uncertain": 0.0,
+      "autoencoder_alone": 0.24,
+      "reasons": {
+        "too dark": 300
+      },
+      "autoencoder_auroc": 0.913421365691173
+    },
+    "over-exposed skin photos": {
+      "photos": 300,
+      "retake": 0.9233333333333333,
+      "uncertain": 0.02666666666666667,
+      "autoencoder_alone": 0.33666666666666667,
+      "reasons": {
+        "too bright": 262,
+        "does not look like a skin photo": 15,
+        "low confidence": 8
+      },
+      "autoencoder_auroc": 0.8910730430644779
+    },
+    "blank images": {
+      "photos": 50,
+      "retake": 1.0,
+      "uncertain": 0.0,
+      "autoencoder_alone": 0.6,
+      "reasons": {
+        "blurry": 47,
+        "too bright": 3
+      },
+      "autoencoder_auroc": 0.9489079229122055
+    },
+    "noise and gradient images": {
+      "photos": 100,
+      "retake": 1.0,
+      "uncertain": 0.0,
+      "autoencoder_alone": 0.67,
+      "reasons": {
+        "does not look like a skin photo": 50,
+        "blurry": 49,
+        "too dark": 1
+      },
+      "autoencoder_auroc": 0.96802284082798
+    },
+    "everyday photos (scikit-image samples)": {
+      "photos": 10,
+      "retake": 0.9,
+      "uncertain": 0.1,
+      "autoencoder_alone": 0.9,
+      "reasons": {
+        "does not look like a skin photo": 7,
+        "low confidence": 1,
+        "too dark": 1,
+        "blurry": 1
+      },
+      "autoencoder_auroc": 0.9901498929336188
+    },
+    "everyday photos (Imagenette, 500)": {
+      "photos": 500,
+      "retake": 0.888,
+      "uncertain": 0.102,
+      "autoencoder_alone": 0.882,
+      "reasons": {
+        "low confidence": 51,
+        "does not look like a skin photo": 415,
+        "too dark": 11,
+        "too bright": 17,
+        "blurry": 1
+      },
+      "autoencoder_auroc": 0.9868708065667381
+    }
+  }
+}

@@ -12,9 +12,9 @@ Last updated: 2026-12-15
 - [x] SkinDisNet and PAD-UFES-20 downloaded, inspected, mapped to the 13 classes
 - [x] One clean dataset (`ml/splits.csv`): duplicates removed, no patient group in two splits
 - [x] Classifier v2 baseline trained on the fixed split (results below)
-- [ ] Try to improve the classifier (overfits: 93% train vs 66% val)
+- [x] Tried a regularised second run: no better (below). Run 1 stays the model
 - [ ] Final test-set evaluation (run once, at the end)
-- [ ] AutoEncoder photo guard
+- [x] AutoEncoder photo guard (`ml/photo_guard.py`), tested on 500 Imagenette non-skin photos (results below)
 - [ ] Grad-CAM heatmaps
 - [ ] Backend, frontend, notebook, README
 - [ ] GAN for a rare class (stretch goal)
@@ -31,6 +31,7 @@ Last updated: 2026-12-15
 - `ml/build_dataset.py`: cleans and splits the data. Writes `ml/splits.csv` (in git) and an image cache (not in git).
 - `ml/train_classifier.py`: trains EfficientNetB1. About 1 hour on a 16-core CPU. Saves `ml/models/classifier.keras` (not in git).
 - `ml/evaluate.py val|test`: metrics to `ml/results/`. `val` sets the confidence temperature and cancer threshold; run `test` only once at the end.
+- `ml/photo_guard.py`: trains the AutoEncoder guard on classifier features and sets every threshold from val skin photos. `assess()` is the retake / uncertain / ok rule the backend should copy. Saves `ml/models/guard.keras` and `ml/results/guard.json`.
 - `ml/model.h5`: v1 model, tracked in git even though `*.h5` is ignored. Keep it: it is the "before" model.
 - `ml/train_model.py`, `merge_data.py`, `organise_data.py`: v1 scripts, kept for reference. Do not use them for v2.
 
@@ -52,7 +53,7 @@ Run the app locally: `cd backend`, then `uvicorn app:app --reload`. `script.js` 
 
 1. `python ml/download_data.py dermnet`
 2. In a browser, click "Download All" on the SkinDisNet and PAD-UFES-20 pages. Put both zips, unopened, in `ml/data/archives/`. Mendeley has a human check; do not script around it.
-3. `python ml/download_data.py mendeley`
+3. `python ml/download_data.py mendeley`, then `python ml/download_data.py imagenette` (99 MB, only for the guard test)
 4. `python ml/build_dataset.py` rebuilds the image cache. `git diff ml/splits.csv` should then show no changes.
 5. Copy `ml/models/` too, or retrain.
 
@@ -101,6 +102,8 @@ EfficientNetB1, 240 px, 17 epochs, best epoch by val macro-F1. 1,401 val photos.
 - Shortcut checks: adding a watermark changes 6% of answers, filling white backgrounds 4%, with accuracy almost unchanged. Guessing only from the dataset would give 32%.
 - These are val numbers, which also picked the epoch and threshold, so they are slightly optimistic. The test set has not been used.
 
+**Run 2 (tried 2026-12-15, not kept):** mixup, frozen stem and blocks 1-3, dropout 0.5, AdamW weight decay 0.05, 24 epochs. Val top-1 65.5%, top-3 90.1%, macro-F1 61.4%: level with run 1. Less overfitting (91% train), but worse on PAD-UFES-20 (76.0%), Herpes and Moles. Averaging run 1 and run 2 added 0.1 points and would double memory. Its files are in `ml/models/run2_mixup` and `ml/results/run2_mixup` (not in git). The limit now looks like the data (few photos for some classes, very varied DermNet photos), not training settings.
+
 First trial, a rough guide only (DermNet, v1 features + logistic regression, 5-fold): top-1 63%, top-3 89%. Skin cancer recall was 57%, so tune the final threshold to miss fewer cancers. Eczema, Psoriasis and Ringworm are confused most. The v1 features may have seen some of these photos.
 
 ## Chapter 9 features
@@ -112,6 +115,26 @@ First trial, a rough guide only (DermNet, v1 features + logistic regression, 5-f
 | GAN (stretch) | DCGAN for a rare class, with before/after recall. Training split only |
 
 - Top-1 below about 0.4 returns "uncertain".
+
+### Photo guard results (val, 2026-12-15)
+
+Checks run in order: brightness and sharpness, then the AutoEncoder (threshold at the 97th percentile, not the planned 99th, which caught too little), then low confidence.
+
+| Photos | Retake | Uncertain | AutoEncoder alone | AE AUROC |
+|---|---|---|---|---|
+| Val skin (should pass) | 4.8% | 9.7% | 3.0% | |
+| Blurred skin | 100% | 0% | 54% | 0.955 |
+| Very dark skin | 100% | 0% | 24% | 0.913 |
+| Over-exposed skin | 92% | 3% | 34% | 0.891 |
+| Blank images | 100% | 0% | 60% | 0.949 |
+| Noise and gradients | 100% | 0% | 67% | 0.968 |
+| Everyday photos (10 scikit-image samples) | 90% | 10% | 90% | 0.990 |
+| Everyday photos (Imagenette, 50 per category) | 88.8% | 10.2% | 88.2% | 0.987 |
+
+- The AutoEncoder alone misses most dark and blurry photos, because brightness and blur augmentation taught the classifier's features to ignore lighting and focus. That is why the simple quality checks come first; the AutoEncoder is what catches non-skin photos.
+- Only 5 of the 500 Imagenette photos got a diagnosis. They are not skin at all, so this is the clearest guard result for the demo.
+- Of the "uncertain" val photos, 63% were indeed misclassified. Accuracy on photos passed as ok: 69.8% (66.0% on all).
+- The blurred, dark and over-exposed tests are made from val photos and are extreme. Mildly dark or soft photos will not all be caught.
 - `ml/DermaAI_Chapter9.ipynb` will walk through every unit with outputs. It is what gets presented.
 
 ## Backend constraints
