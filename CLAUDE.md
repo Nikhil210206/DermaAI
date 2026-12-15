@@ -16,13 +16,15 @@ Last updated: 2026-12-15
 - [ ] Final test-set evaluation (run once, at the end)
 - [x] AutoEncoder photo guard (`ml/photo_guard.py`), tested on 500 Imagenette non-skin photos (results below)
 - [x] Grad-CAM heatmaps (`ml/gradcam.py`, results below)
-- [ ] Backend, frontend, notebook, README
+- [x] Backend v2 (`backend/`), tested locally (results below). Not yet deployed: measure memory on Render first
+- [ ] Frontend, notebook, README
 - [ ] GAN for a rare class (stretch goal)
 
 ## Layout
 
-- `backend/app.py`: FastAPI app, `GET /` and `POST /predict`. Loads `../ml/model.h5`, so run it from inside `backend/`. Still v1: 12 classes.
-- `backend/utils.py`: image preprocessing. RGB, 224x224, float 0-255. EfficientNet rescales internally, so do not divide by 255.
+- `backend/app.py`: FastAPI app (v2), `GET /` and `POST /predict`. Run it from inside `backend/`.
+- `backend/predictor.py`: classifier, photo guard and heatmap for one photo. Only the convolution part runs in TensorFlow; the class layer, AutoEncoder and CAM heatmap are NumPy. Photo prep must match training: EXIF-upright, RGB, squashed to 264x264 bilinear, then resized to 240.
+- `backend/model/`: model files the server loads, in git (about 33 MB). Rebuild them with `python ml/export_backend.py` after any retraining; it also checks the backend gives the same answers as the ML scripts.
 - `backend/requirements.txt`: pinned for Render. `uvloop` does not install on Windows.
 - `backend/render.yaml`: empty. Render is configured in its dashboard.
 - `frontend/`: plain HTML, Tailwind from CDN, vanilla JS. The API URL is hard-coded in `script.js`.
@@ -33,6 +35,7 @@ Last updated: 2026-12-15
 - `ml/evaluate.py val|test`: metrics to `ml/results/`. `val` sets the confidence temperature and cancer threshold; run `test` only once at the end.
 - `ml/photo_guard.py`: trains the AutoEncoder guard on classifier features and sets every threshold from val skin photos. `assess()` is the retake / uncertain / ok rule the backend should copy. Saves `ml/models/guard.keras` and `ml/results/guard.json`.
 - `ml/gradcam.py`: Grad-CAM with `tf.GradientTape`, batched. `GradCAM.batch()`, `overlay()` and `to_base64_png()` are what the backend should use. Writes `ml/results/gradcam.json` and an example grid (not in git).
+- `ml/export_backend.py`: writes `backend/model/` (EfficientNet weights only, heads as NumPy arrays, `config.json` with classes and thresholds) and checks them on all val photos.
 - `ml/model.h5`: v1 model, tracked in git even though `*.h5` is ignored. Keep it: it is the "before" model.
 - `ml/train_model.py`, `merge_data.py`, `organise_data.py`: v1 scripts, kept for reference. Do not use them for v2.
 
@@ -149,8 +152,17 @@ Checks run in order: brightness and sharpness, then the AutoEncoder (threshold a
 
 ## Backend constraints
 
+### v2 backend, local test (2026-12-15)
+
+- Matches the ML scripts on all 1,401 val photos: same class, same retake / uncertain / ok answer, probabilities within 0.00001.
+- About 1.1 s per photo on the laptop CPU. Heatmap 10-30 KB as a JPEG data URL.
+- Memory on Windows: 536 MB after start, 618 MB after 25 requests. v1 used about 630 MB on Windows for a plain prediction, so v2 with guard and heatmap is about the same. Still measure on Render (Linux) before relying on it.
+- Not yet tested with TensorFlow 2.20 / Keras 3.13 (Render's pins). The server rebuilds EfficientNetB1 in code and loads weights only, which avoids most version problems.
+- **Pitfall found:** `EfficientNetB1(weights=None)` leaves out the last colour-scaling layer (`rescaling_1`) that the ImageNet build has. The weights load without error but 20% of answers change. `predictor.py` applies that scaling to the pixels (`pixel_mean`, `channel_scale` in `config.json`).
+- `ml/models/guard.keras` (saved before the fix in `photo_guard.py`) cannot be loaded with `load_model`, because its Lambda layer had no output shape. Rebuild the guard with `build_autoencoder()` and use `load_weights`, as `export_backend.py` does.
+
 - **Memory:** Render free tier has 512 MB. On Windows, a plain v1 prediction used about 630 MB and Grad-CAM through the full model about 800 MB. Compute Grad-CAM gradients through the layers after `top_activation` only, which adds almost nothing. Measure on Linux before deploying.
-- **API:** keep the v1 fields `disease`, `confidence`, `alternatives`, `disclaimer` and add `status`, `heatmap`, `guard_score`. Frontend and backend deploy separately, so renaming fields can break the live site.
+- **API:** keeps the v1 fields `disease`, `confidence`, `alternatives`, `disclaimer` and adds `status` (ok / uncertain / retake), `reason`, `message`, `top3`, `cancer_warning`, `heatmap` (data URL, null on retake) and `guard_score` (above 1 = not skin). On retake, `disease` is "Please retake the photo" and `confidence` 0, so the old frontend still shows something sensible. Frontend and backend deploy separately, so renaming fields can break the live site.
 - **Versions:** Render pins TensorFlow 2.20 and Keras 3.13; the first dev laptop has 2.22 and 3.15. Check that a newly saved model loads with the pinned versions.
 - Class names in the backend must match `ml/classes.py` in the same order.
 

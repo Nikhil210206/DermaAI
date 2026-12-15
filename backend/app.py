@@ -1,93 +1,62 @@
-from fastapi import FastAPI, File, UploadFile, HTTPException
+"""DermaAI API (v2).
+
+    cd backend
+    uvicorn app:app --reload
+
+POST /predict with a photo (form field "file"). The answer keeps the v1 fields (disease,
+confidence, alternatives, disclaimer), so the old frontend still works, and adds:
+  status          "ok", "uncertain" (low confidence: show top3) or "retake" (bad or non-skin photo)
+  reason, message why, in words a user understands
+  top3            three best matches with probabilities (0-1)
+  cancer_warning  true when skin cancer is likely enough that a doctor should look
+  heatmap         the photo with the Grad-CAM heatmap, as a data URL for an <img> (null on retake)
+  guard_score     photo guard error / its threshold: above 1 means "does not look like skin"
+"""
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-import tensorflow as tf
-import numpy as np
-import os
-from utils import preprocess_image
+from PIL import UnidentifiedImageError
 
-app = FastAPI(title="DermaAI API", description="AI Skin Disease Detection")
+from predictor import Predictor
 
-# Enable CORS for Frontend communication
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+MAX_UPLOAD = 10 * 1024 * 1024
+DISCLAIMER = ("Educational tool, not a diagnosis. Always consult a dermatologist "
+              "about any skin concern.")
 
-model = None
+predictor = None
 
-# --- ⚠️ FINAL TRAINED MAPPING (Copied from your terminal) ---
-CLASSES = {
-    0: "Acne",
-    1: "Actinic Keratoses (Pre-cancerous)",
-    2: "Basal Cell Carcinoma (Cancer)",
-    3: "Benign Keratosis (Non-cancerous)",
-    4: "Dermatofibroma (Non-cancerous)",
-    5: "Eczema",
-    6: "Melanocytic Nevi (Mole)",
-    7: "Melanoma (Cancer)",
-    8: "Nail Fungus",
-    9: "Psoriasis",
-    10: "Ringworm (Fungal)",
-    11: "Vascular Lesions"
-}
 
-@app.on_event("startup")
-async def load_model():
-    global model
-    # Load the trained model
-    model_path = "../ml/model.h5"
-    if os.path.exists(model_path):
-        model = tf.keras.models.load_model(model_path)
-        print("✅ High-Accuracy Model Loaded Successfully!")
-    else:
-        print("❌ Error: ml/model.h5 not found. Did training finish?")
+@asynccontextmanager
+async def lifespan(app):
+    global predictor
+    predictor = Predictor()
+    print("DermaAI v2 model loaded", flush=True)
+    yield
+
+
+app = FastAPI(title="DermaAI API", description="Skin condition screening (educational)",
+              version="2.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
 
 @app.get("/")
 def home():
-    return {"message": "DermaAI API is active"}
+    return {"message": "DermaAI API is active", "version": "2.0",
+            "classes": predictor.classes if predictor else []}
+
 
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)):
-    if not model:
-        raise HTTPException(status_code=500, detail="Model is loading... please wait.")
-    
+async def predict(file: UploadFile = File(...), heatmap: bool = True):
+    if predictor is None:
+        raise HTTPException(status_code=503, detail="Model is loading, please try again shortly.")
+    data = await file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(status_code=413, detail="Photo is larger than 10 MB.")
     try:
-        # 1. Read Image
-        contents = await file.read()
-        
-        # 2. Preprocess (same as training)
-        processed_image = preprocess_image(contents)
-        
-        # 3. Predict
-        predictions = model.predict(processed_image)
-        
-        # 4. Get Top Result
-        top_index = int(np.argmax(predictions[0]))
-        top_confidence = float(predictions[0][top_index])
-        top_disease = CLASSES.get(top_index, "Unknown")
-        
-        # 5. Get Alternatives (Second & Third best guess)
-        # This helps if the AI is unsure (e.g., 55% Acne, 40% Rosacea)
-        sorted_indices = np.argsort(predictions[0])[::-1]
-        alternatives = []
-        for i in range(1, 3): # Get 2nd and 3rd best
-            idx = sorted_indices[i]
-            score = float(predictions[0][idx])
-            if score > 0.05: # Only show if score is significant (>5%)
-                alternatives.append({
-                    "disease": CLASSES.get(idx, "Unknown"),
-                    "probability": f"{round(score * 100, 1)}%"
-                })
-
-        return {
-            "disease": top_disease,
-            "confidence": round(top_confidence, 4),
-            "alternatives": alternatives,
-            "disclaimer": "AI Analysis Only. Consult a Dermatologist."
-        }
-    except Exception as e:
-        print(f"Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        result = await run_in_threadpool(predictor.predict, data, heatmap)
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise HTTPException(status_code=400, detail="Please upload a photo (JPG or PNG).")
+    result["disclaimer"] = DISCLAIMER
+    return result

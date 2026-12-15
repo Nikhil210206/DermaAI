@@ -1,0 +1,39 @@
+{
+  "model": "DermaAI v2: EfficientNetB1 fine-tuned (run 1, 2026-12-15)",
+  "classes": [
+    "Acne",
+    "Eczema / Dermatitis",
+    "Psoriasis",
+    "Ringworm",
+    "Nail Fungus",
+    "Scabies",
+    "Warts",
+    "Hives",
+    "Herpes (cold sore / shingles)",
+    "Mole",
+    "Benign Keratosis",
+    "Actinic Keratosis",
+    "Possible Skin Cancer"
+  ],
+  "photo_size": 264,
+  "model_input_size": 240,
+  "pixel_mean": [
+    0.48500001430511475,
+    0.4560000002384186,
+    0.4059999883174896
+  ],
+  "channel_scale": [
+    2.0896918976428642,
+    2.1128856368212916,
+    2.1081851067789197
+  ],
+  "temperature": 1.001479581001193,
+  "cancer_threshold": 0.0858169484390749,
+  "guard": {
+    "too_dark": 50.6096076965332,
+    "too_bright": 197.8860321044922,
+    "blurry": 33.276729583740234,
+    "guard_threshold": 1.0348196029663086,
+    "low_confidence": 0.4
+  }
+}

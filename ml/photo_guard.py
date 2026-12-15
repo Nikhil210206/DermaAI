@@ -93,7 +93,7 @@ def build_autoencoder(train_features):
     out = tf.keras.layers.Dense(train_features.shape[1], name="rebuilt")(h)
     # The rebuild is compared with the standardised input, so every feature counts equally.
     error = tf.keras.layers.Lambda(lambda t: tf.reduce_mean(tf.square(t[0] - t[1]), axis=1),
-                                   name="error")([out, z])
+                                   output_shape=lambda shapes: shapes[0][:1], name="error")([out, z])
     trainer = tf.keras.Model(inp, out)
     return trainer, tf.keras.Model(inp, error, name="photo_guard"), norm
 

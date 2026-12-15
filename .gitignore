@@ -24,6 +24,8 @@ backend/model.h5
 # If you want to share the model later, we use tools like Git LFS
 *.h5
 *.keras
+# v2 model files the server needs (written by ml/export_backend.py)
+!backend/model/*.h5
 ml/model.h5
 backend/model.h5
 
