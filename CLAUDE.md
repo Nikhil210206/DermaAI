@@ -15,7 +15,7 @@ Last updated: 2026-12-15
 - [x] Tried a regularised second run: no better (below). Run 1 stays the model
 - [ ] Final test-set evaluation (run once, at the end)
 - [x] AutoEncoder photo guard (`ml/photo_guard.py`), tested on 500 Imagenette non-skin photos (results below)
-- [ ] Grad-CAM heatmaps
+- [x] Grad-CAM heatmaps (`ml/gradcam.py`, results below)
 - [ ] Backend, frontend, notebook, README
 - [ ] GAN for a rare class (stretch goal)
 
@@ -32,6 +32,7 @@ Last updated: 2026-12-15
 - `ml/train_classifier.py`: trains EfficientNetB1. About 1 hour on a 16-core CPU. Saves `ml/models/classifier.keras` (not in git).
 - `ml/evaluate.py val|test`: metrics to `ml/results/`. `val` sets the confidence temperature and cancer threshold; run `test` only once at the end.
 - `ml/photo_guard.py`: trains the AutoEncoder guard on classifier features and sets every threshold from val skin photos. `assess()` is the retake / uncertain / ok rule the backend should copy. Saves `ml/models/guard.keras` and `ml/results/guard.json`.
+- `ml/gradcam.py`: Grad-CAM with `tf.GradientTape`, batched. `GradCAM.batch()`, `overlay()` and `to_base64_png()` are what the backend should use. Writes `ml/results/gradcam.json` and an example grid (not in git).
 - `ml/model.h5`: v1 model, tracked in git even though `*.h5` is ignored. Keep it: it is the "before" model.
 - `ml/train_model.py`, `merge_data.py`, `organise_data.py`: v1 scripts, kept for reference. Do not use them for v2.
 
@@ -115,6 +116,15 @@ First trial, a rough guide only (DermNet, v1 features + logistic regression, 5-f
 | GAN (stretch) | DCGAN for a rare class, with before/after recall. Training split only |
 
 - Top-1 below about 0.4 returns "uncertain".
+
+### Grad-CAM results (val, 2026-12-15)
+
+- Layer `top_activation` is 8 x 8 x 1280 at 240 px input (not 7 x 7: that was v1 at 224 px).
+- Because the head is pooling + one dense layer, Grad-CAM equals CAM. Checked: largest difference 5e-7.
+- Faithfulness (150 val photos): blurring the hottest 20% of the photo drops the predicted class by 39 points on average, a random 20% by 10, the coldest 20% by 0.3.
+- Example grid (`ml/results/gradcam_examples.jpg`, one correct and one wrong photo per class): heat is mostly on the lesion. In wrong answers it often shows why, for example a Herpes photo whose heat is on the neck and jacket. It does not follow the DermNet watermark. On PAD-UFES-20 photos, check whether heat follows pen marks.
+- Run it batched: one photo at a time took about 40 minutes for the checks, batched 25 seconds.
+- **Never commit images made from dataset photos** (DermNet is CC BY-NC-ND, and these are patients). For README screenshots, use the app on a photo the user owns or has rights to.
 
 ### Photo guard results (val, 2026-12-15)
 

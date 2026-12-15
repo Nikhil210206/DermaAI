@@ -1,0 +1,8 @@
+{
+  "matches_cam_max_difference": 4.76837158203125e-07,
+  "probability_drop_when_blurring": {
+    "hottest 20%": 0.392776757478714,
+    "random 20%": 0.10196098685264587,
+    "coldest 20%": 0.003122924594208598
+  }
+}
